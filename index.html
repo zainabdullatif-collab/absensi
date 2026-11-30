@@ -694,7 +694,9 @@
       const row = document.createElement('div');
       row.className = 'shift ' + kelas;
       const kiri = document.createElement('span');
-      kiri.textContent = j.nama + ' · ' + j.jam;
+      // Nama shift yang isinya sama dengan jamnya (mis. "14.10-15.30") cukup ditampilkan sekali
+      const sama = String(j.nama).replace(/[^0-9]/g, '') === String(j.jam).replace(/[^0-9]/g, '');
+      kiri.textContent = sama ? j.jam : j.nama + ' · ' + j.jam;
       const kanan = document.createElement('span');
       kanan.className = 'st';
       kanan.textContent = j.sudah ? '✓ Sudah absen' : (j.lewat ? (tidakHadir ? s.keterangan : 'Terlewat') : 'Belum');
