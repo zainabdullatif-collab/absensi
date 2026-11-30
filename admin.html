@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Rekap Disiplin Admin</title>
+<style>
+  :root { --biru:#1f4e78; --biru2:#2e6da4; --emas:#f2b134; --hijau:#1e8e3e; --merah:#c5221f;
+          --abu:#f1f4f8; --garis:#e3e8ee; --teks:#1d2733; --redup:#6b7785; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--abu); color:var(--teks); }
+  header { background:var(--biru); color:#fff; padding:16px; }
+  header .isi { max-width:1200px; margin:0 auto; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:20px; } header small { opacity:.8; font-size:13px; }
+  main { max-width:1200px; margin:0 auto; padding:16px; }
+  .kartu { background:#fff; border-radius:14px; padding:18px; box-shadow:0 2px 10px rgba(0,0,0,.05); margin-bottom:16px; }
+  .masuk { max-width:380px; margin:40px auto; }
+  label { display:block; font-weight:600; font-size:14px; margin:10px 0 6px; }
+  input, select { padding:10px 12px; font-size:15px; border:1px solid #cfd6de; border-radius:10px; font-family:inherit; background:#fff; }
+  .masuk input { width:100%; }
+  button { font-family:inherit; cursor:pointer; }
+  .btn { padding:10px 16px; font-size:15px; font-weight:700; border:0; border-radius:10px; color:#fff; background:var(--biru2); }
+  .btn.garis { background:#fff; color:var(--biru); border:1px solid #cfd6de; }
+  .btn:disabled { opacity:.5; cursor:wait; }
+  .pesan { margin-top:10px; padding:10px 12px; border-radius:8px; font-size:14px; display:none; }
+  .pesan.err { display:block; background:#fde8e7; color:var(--merah); }
+  .pesan.ok { display:block; background:#e6f4ea; color:var(--hijau); }
+  .alat { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .alat .sp { flex:1; }
+  .info { font-size:13px; color:var(--redup); margin-top:8px; }
+  .ringkas { display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:10px; }
+  .chip { border:2px solid transparent; border-radius:12px; padding:12px; text-align:left; background:var(--c); }
+  .chip b { display:block; font-size:26px; line-height:1.1; }
+  .chip span { font-size:13px; }
+  .chip.aktif { border-color:var(--teks); }
+  .tabel { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:14px; min-width:860px; }
+  th, td { padding:9px 8px; border-bottom:1px solid var(--garis); text-align:right; white-space:nowrap; }
+  th { background:#f6f8fb; font-size:11px; color:var(--redup); text-transform:uppercase; letter-spacing:.3px; position:sticky; top:0; cursor:pointer; white-space:normal; vertical-align:bottom; line-height:1.25; }
+  th:nth-child(-n+2), td:nth-child(-n+2) { text-align:left; }
+  td.nama b { display:block; } td.nama small { color:var(--redup); white-space:normal; }
+  td.st { text-align:left; white-space:normal; min-width:170px; max-width:240px; }
+  .lbl { display:inline-block; padding:3px 10px; border-radius:999px; font-size:12px; font-weight:700; }
+  .alasan { display:block; font-size:12px; color:var(--redup); margin-top:3px; }
+  .nol { color:#b5bec8; }
+  .hidden { display:none !important; }
+  .catatan { font-size:13px; color:var(--redup); line-height:1.5; }
+  .catatan table { min-width:0; font-size:13px; margin-top:8px; }
+  .catatan td, .catatan th { text-align:left; white-space:normal; padding:6px; }
+  @media print {
+    header .btn, .alat, .ringkas, #bKeluar, .catatan { display:none !important; }
+    body { background:#fff; } .kartu { box-shadow:none; padding:0; }
+    table { min-width:0; font-size:11px; } th { position:static; }
+  }
+</style>
+</head>
+<body>
+<header><div class="isi">
+  <div><h1>Rekap Disiplin Pegawai</h1><small>Absensi Online · Yayasan Al Fath Abdurahman Payakumbuh · khusus admin</small></div>
+  <button class="btn garis hidden" id="bKeluar" type="button">Keluar</button>
+</div></header>
+
+<main>
+  <div class="kartu masuk" id="vMasuk">
+    <h2 style="margin:0 0 4px">Masuk admin</h2>
+    <div class="info">Kata sandi diatur di spreadsheet: menu Absensi → Atur kata sandi halaman admin.</div>
+    <label for="iSandi">Kata sandi</label>
+    <input id="iSandi" type="password" autocomplete="current-password">
+    <button class="btn" id="bMasuk" type="button" style="width:100%;margin-top:14px">Masuk</button>
+    <div class="pesan" id="mMasuk"></div>
+  </div>
+
+  <div id="vData" class="hidden">
+    <div class="kartu">
+      <div class="alat">
+        <label for="sBulan" style="margin:0">Bulan</label>
+        <select id="sBulan"></select>
+        <select id="sUnit"><option value="">Semua unit</option></select>
+        <input id="iCari" type="search" placeholder="Cari nama atau NIY…" style="min-width:200px">
+        <span class="sp"></span>
+        <button class="btn" id="bPerbarui" type="button">Perbarui data hari ini</button>
+        <button class="btn garis" id="bCsv" type="button">Unduh CSV</button>
+        <button class="btn garis" id="bCetak" type="button">Cetak</button>
+      </div>
+      <div class="info" id="tInfo"></div>
+      <div class="pesan" id="mData"></div>
+    </div>
+
+    <div class="kartu">
+      <div class="ringkas" id="ringkas"></div>
+    </div>
+
+    <div class="kartu">
+      <div class="tabel"><table>
+        <thead><tr>
+          <th data-k="nama">Nama</th><th data-k="tingkat">Status</th><th data-k="hadir">Hadir<br>(hari)</th>
+          <th data-k="telatKali">Terlambat<br>(kali)</th><th data-k="telatMenit">Terlambat<br>(menit)</th>
+          <th data-k="cepatKali">Pulang cepat<br>(kali)</th><th data-k="cepatMenit">Pulang cepat<br>(menit)</th>
+          <th data-k="alfa">Alfa<br>(hari)</th><th data-k="izin">Izin<br>(hari)</th><th data-k="sakit">Sakit<br>(hari)</th>
+          <th data-k="tanpaPulang">Tanpa absen<br>pulang</th><th data-k="jp" class="kolJp">Total<br>JP</th>
+        </tr></thead>
+        <tbody id="tBody"></tbody>
+      </table></div>
+      <div class="info" id="tJumlah"></div>
+    </div>
+
+    <div class="kartu catatan">
+      <b>Dasar penilaian (Lampiran B SK).</b> Status adalah tingkat tertinggi dari tiga ukuran dalam satu bulan:
+      jumlah hari alfa, total menit terlambat + pulang cepat, dan frekuensi terlambat. Pujian diberikan bila hadir tanpa
+      terlambat, pulang cepat, alfa, izin, sakit, dan tanpa lupa absen pulang.
+      Aturan naik satu tingkat bila melanggar lagi dalam masa berlaku sanksi sebelumnya <b>tidak</b> dihitung otomatis;
+      periksa riwayat sanksi pegawai sebelum menerbitkan surat.
+      <table id="tAturan"></table>
+    </div>
+  </div>
+</main>
+
+<script src="config.js?v=1"></script>
+<script>
+  const API_URL = window.API_URL_SERVER || 'GANTI_DENGAN_URL_WEB_APP_/exec';
+  const $ = id => document.getElementById(id);
+
+  // ===== Tingkatan sanksi sesuai Lampiran B SK (ubah di sini bila SK berubah) =====
+  // alfa = hari minimal, menit = terlambat + pulang cepat minimal, kali = frekuensi terlambat minimal
+  const TINGKAT = [
+    { n: 1, nama: 'Teguran lisan / WA',              alfa: 1, menit: 30,  kali: 2,  c: '#fff4d6', t: '#7a5a00' },
+    { n: 2, nama: 'Teguran tertulis HRD',            alfa: 2, menit: 60,  kali: 4,  c: '#fde9cf', t: '#8a4b00' },
+    { n: 3, nama: 'Teguran tertulis Ketua Yayasan',  alfa: 3, menit: 120, kali: 6,  c: '#fbd9c4', t: '#8a3300' },
+    { n: 4, nama: 'SP I',                            alfa: 4, menit: 180, kali: 8,  c: '#f9cfcf', t: '#8f1d1d' },
+    { n: 5, nama: 'SP II',                           alfa: 5, menit: 240, kali: 10, c: '#f3b4b4', t: '#7a1010' },
+    { n: 6, nama: 'SP III',                          alfa: 6, menit: 300, kali: 13, c: '#e88f8f', t: '#5c0000' }
+  ];
+  const PUJIAN = { n: -1, nama: 'Pujian (absen sempurna)', c: '#dff3e5', t: '#14532d' };
+  const BAIK   = { n: 0,  nama: 'Tertib',                  c: '#eef2f6', t: '#3d4a57' };
+
+  function nilai(p) {
+    let t = BAIK, alasan = [];
+    TINGKAT.forEach(x => {
+      const sebab = [];
+      if (p.alfa >= x.alfa) sebab.push('alfa ' + p.alfa + ' hari');
+      if (p.telatMenit + p.cepatMenit >= x.menit) sebab.push((p.telatMenit + p.cepatMenit) + ' mnt terlambat + pulang cepat');
+      if (p.telatKali >= x.kali) sebab.push('terlambat ' + p.telatKali + '×');
+      if (sebab.length) { t = x; alasan = sebab; }
+    });
+    if (t === BAIK && p.hadir > 0 && !p.telatKali && !p.cepatKali && !p.alfa && !p.izin && !p.sakit && !p.tanpaPulang) t = PUJIAN;
+    if (t === BAIK) {
+      const ket = [];
+      if (p.telatKali) ket.push('terlambat ' + p.telatKali + '× / ' + p.telatMenit + ' mnt');
+      if (p.cepatKali) ket.push('pulang cepat ' + p.cepatMenit + ' mnt');
+      if (p.izin || p.sakit) ket.push('izin/sakit ' + (p.izin + p.sakit) + ' hari');
+      if (p.tanpaPulang) ket.push('tanpa absen pulang ' + p.tanpaPulang + '×');
+      if (!p.hadir && !p.wajib) ket.push('belum ada data');
+      alasan = ket;
+    }
+    return { t: t, alasan: alasan.join(' · ') };
+  }
+
+  let sandi = '', data = null, filterT = null, urut = { k: 'tingkat', arah: -1 };
+  try { sandi = sessionStorage.getItem('adminSandi') || ''; } catch (e) {}
+
+  async function panggil(fn, ...args) {
+    if (API_URL.indexOf('/exec') < 0 || API_URL.indexOf('GANTI') > -1) throw new Error('config.js belum berisi alamat server.');
+    let res;
+    try {
+      res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ fn: fn, args: args }), redirect: 'follow' });
+    } catch (e) { throw new Error('Gagal terhubung ke server. Periksa koneksi internet.'); }
+    if (!res.ok) throw new Error('Server bermasalah (HTTP ' + res.status + ').');
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error || 'Terjadi kesalahan di server.');
+    return j.data;
+  }
+  function pesan(el, t, jenis) { el.textContent = t; el.className = 'pesan ' + (t ? jenis : ''); }
+
+  async function masuk(bulan) {
+    $('bMasuk').disabled = true; pesan($('mMasuk'), '', '');
+    try {
+      data = await panggil('rekapDisiplin', sandi, bulan || '');
+      try { sessionStorage.setItem('adminSandi', sandi); } catch (e) {}
+      $('vMasuk').classList.add('hidden'); $('vData').classList.remove('hidden'); $('bKeluar').classList.remove('hidden');
+      tampil();
+    } catch (e) {
+      try { sessionStorage.removeItem('adminSandi'); } catch (x) {}
+      $('vMasuk').classList.remove('hidden'); $('vData').classList.add('hidden');
+      pesan($('mMasuk'), e.message, 'err');
+    } finally { $('bMasuk').disabled = false; }
+  }
+
+  function tampil() {
+    const sb = $('sBulan'); sb.innerHTML = '';
+    data.daftarBulan.forEach(b => { const o = new Option(b.nama, b.kunci); if (b.kunci === data.bulan) o.selected = true; sb.add(o); });
+    const unit = {}; data.baris.forEach(p => { const u = (p.unit || '').split(' · ').pop(); p.unitPendek = u; if (u) unit[u] = 1; });
+    const su = $('sUnit'), pilihU = su.value; su.length = 1;
+    Object.keys(unit).sort().forEach(u => su.add(new Option(u, u)));
+    su.value = unit[pilihU] ? pilihU : '';
+    data.baris.forEach(p => { const v = nilai(p); p.st = v.t; p.alasan = v.alasan; p.tingkat = v.t.n; });
+    $('tInfo').textContent = data.baris.length
+      ? 'Data ' + data.namaBulan + ' · diperbarui ' + (data.diperbarui || '-') + ' · otomatis setiap malam pukul 23.00, atau tekan "Perbarui data hari ini".'
+      : 'Belum ada data. Tekan "Perbarui data hari ini" untuk membuat rekap bulan berjalan.';
+    gambar();
+  }
+
+  function saring() {
+    const q = $('iCari').value.trim().toLowerCase(), u = $('sUnit').value;
+    return data.baris.filter(p => (!u || p.unitPendek === u)
+      && (!q || p.nama.toLowerCase().indexOf(q) > -1 || String(p.niy).indexOf(q) > -1));
+  }
+
+  function gambar() {
+    const semua = saring();
+    // ringkasan per status
+    const grup = [PUJIAN, BAIK].concat(TINGKAT);
+    const r = $('ringkas'); r.innerHTML = '';
+    grup.forEach(g => {
+      const n = semua.filter(p => p.st === g).length;
+      const b = document.createElement('button'); b.type = 'button';
+      b.className = 'chip' + (filterT === g ? ' aktif' : ''); b.style.setProperty('--c', g.c); b.style.color = g.t;
+      b.innerHTML = '<b>' + n + '</b><span></span>'; b.querySelector('span').textContent = g.nama;
+      b.onclick = () => { filterT = filterT === g ? null : g; gambar(); };
+      r.appendChild(b);
+    });
+    let baris = filterT ? semua.filter(p => p.st === filterT) : semua;
+    const k = urut.k;
+    baris = baris.slice().sort((a, b) => {
+      const x = a[k], y = b[k];
+      const h = typeof x === 'string' ? x.localeCompare(y) : (x - y);
+      return h * urut.arah || a.nama.localeCompare(b.nama);
+    });
+    const adaJp = data.baris.some(p => p.jp != null);
+    document.querySelectorAll('.kolJp').forEach(el => el.classList.toggle('hidden', !adaJp));
+    const tb = $('tBody'); tb.innerHTML = '';
+    const sel = v => '<td' + (v ? '' : ' class="nol"') + '>' + v + '</td>';
+    baris.forEach(p => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = '<td class="nama"><b></b><small></small></td><td class="st"><span class="lbl"></span><span class="alasan"></span></td>'
+        + sel(p.hadir) + sel(p.telatKali) + sel(p.telatMenit) + sel(p.cepatKali) + sel(p.cepatMenit)
+        + sel(p.alfa) + sel(p.izin) + sel(p.sakit) + sel(p.tanpaPulang)
+        + (adaJp ? '<td>' + (p.jp == null ? '<span class="nol">–</span>' : p.jp) + '</td>' : '');
+      tr.querySelector('.nama b').textContent = p.nama;
+      tr.querySelector('.nama small').textContent = p.niy + (p.unitPendek ? ' · ' + p.unitPendek : '');
+      const l = tr.querySelector('.lbl'); l.textContent = p.st.nama; l.style.background = p.st.c; l.style.color = p.st.t;
+      tr.querySelector('.alasan').textContent = p.alasan;
+      tb.appendChild(tr);
+    });
+    $('tJumlah').textContent = baris.length + ' dari ' + data.baris.length + ' pegawai ditampilkan.';
+  }
+
+  function aturan() {
+    const t = $('tAturan');
+    t.innerHTML = '<tr><th>Tingkat</th><th>Alfa</th><th>Terlambat + pulang cepat</th><th>Frekuensi terlambat</th></tr>';
+    TINGKAT.forEach((x, i) => {
+      const nx = TINGKAT[i + 1];
+      const rentang = (a, b, s) => b ? a + '–' + (b - 1) + s : a + s + ' atau lebih';
+      const tr = document.createElement('tr');
+      tr.innerHTML = '<td></td><td></td><td></td><td></td>';
+      tr.children[0].textContent = x.n + '. ' + x.nama;
+      tr.children[1].textContent = nx ? x.alfa + ' hari' : x.alfa + ' hari atau lebih';
+      tr.children[2].textContent = rentang(x.menit, nx && nx.menit, ' menit');
+      tr.children[3].textContent = rentang(x.kali, nx && nx.kali, ' kali');
+      t.appendChild(tr);
+    });
+  }
+
+  function csv() {
+    const kol = ['NIY', 'Nama', 'Unit', 'Status', 'Alasan', 'Hadir (hari)', 'Terlambat (kali)', 'Terlambat (menit)',
+      'Pulang cepat (kali)', 'Pulang cepat (menit)', 'Alfa (hari)', 'Izin (hari)', 'Sakit (hari)', 'Tanpa absen pulang', 'Total JP'];
+    const q = v => '"' + String(v).replace(/"/g, '""') + '"';
+    const isi = saring().map(p => [p.niy, p.nama, p.unitPendek, p.st.nama, p.alasan, p.hadir, p.telatKali, p.telatMenit,
+      p.cepatKali, p.cepatMenit, p.alfa, p.izin, p.sakit, p.tanpaPulang, p.jp == null ? '' : p.jp].map(q).join(';'));
+    const blob = new Blob(['﻿' + [kol.map(q).join(';')].concat(isi).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = 'Rekap_Disiplin_' + (data.bulan || '') + '.csv'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  $('bMasuk').onclick = () => { sandi = $('iSandi').value; masuk(''); };
+  $('iSandi').addEventListener('keydown', e => { if (e.key === 'Enter') $('bMasuk').click(); });
+  $('bKeluar').onclick = () => { try { sessionStorage.removeItem('adminSandi'); } catch (e) {} sandi = ''; location.reload(); };
+  $('sBulan').onchange = () => masuk($('sBulan').value);
+  $('sUnit').onchange = gambar;
+  $('iCari').oninput = gambar;
+  $('bCsv').onclick = csv;
+  $('bCetak').onclick = () => window.print();
+  $('bPerbarui').onclick = async () => {
+    const b = $('bPerbarui'); b.disabled = true; b.textContent = 'Memperbarui… (1–3 menit)';
+    pesan($('mData'), '', '');
+    try {
+      data = await panggil('perbaruiDisiplin', sandi);
+      tampil(); pesan($('mData'), 'Data bulan berjalan sudah diperbarui.', 'ok');
+    } catch (e) { pesan($('mData'), e.message, 'err'); }
+    finally { b.disabled = false; b.textContent = 'Perbarui data hari ini'; }
+  };
+  document.querySelectorAll('th[data-k]').forEach(th => th.onclick = () => {
+    const k = th.dataset.k; urut = { k: k, arah: urut.k === k ? -urut.arah : (k === 'nama' ? 1 : -1) }; gambar();
+  });
+  aturan();
+  if (sandi) masuk('');
+</script>
+</body>
+</html>
