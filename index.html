@@ -438,7 +438,19 @@
   }
 
   // Panggil fungsi di server (Apps Script) lewat internet
+  // Saat jam sibuk server bisa menolak karena antrean penuh ("sibuk"/"penguncian").
+  // Penolakan itu terjadi SEBELUM data ditulis, jadi aman diulang otomatis beberapa kali.
   async function panggil(fn, ...args) {
+    for (let coba = 1; ; coba++) {
+      try { return await panggilSekali(fn, ...args); }
+      catch (e) {
+        const m = String((e && e.message) || e);
+        if (coba >= 4 || !/sibuk|penguncian|lock/i.test(m)) throw e;
+        await new Promise(ok => setTimeout(ok, 2000 + Math.random() * 3000 * coba));
+      }
+    }
+  }
+  async function panggilSekali(fn, ...args) {
     if (API_URL.indexOf('/exec') < 0 || API_URL.indexOf('GANTI') > -1) {
       throw new Error('Alamat server belum diisi. Admin: buat file config.js di GitHub berisi alamat Web App.');
     }
