@@ -201,6 +201,11 @@
       <div id="fKet" class="hidden">
         <label for="iKet" id="lKet">Keterangan</label>
         <textarea id="iKet" rows="3" maxlength="300" placeholder="Tulis alasan singkat"></textarea>
+        <div id="kSurat" class="hidden">
+          <label for="iSurat">Foto surat keterangan dokter <span style="font-weight:400;color:#6b7785">(wajib mulai hari ke-2 sakit)</span></label>
+          <input id="iSurat" type="file" accept="image/*">
+          <img id="pSurat" class="hidden" alt="Pratinjau surat dokter" style="max-width:100%;max-height:220px;margin-top:8px;border-radius:8px">
+        </div>
         <div class="dua">
           <button class="btn b-abu" id="bBatal">Batal</button>
           <button class="btn b-biru" id="bKirim">Kirim</button>
@@ -550,7 +555,7 @@
     $('tNama').textContent = 'Halo, ' + profil.nama;
     $('tUnit').textContent = profil.unit;
     pesan($('mAbsen'), '', '');
-    aturStatus(status); tampil('vDash'); muatRiwayat(); muatRekap(0);
+    aturStatus(status); tampil('vDash'); muatRiwayat(); muatRekap(0); panaskanGPS();
     muatJP();   // guru per-JP → tampilan khusus JP
   }
 
@@ -717,6 +722,29 @@
     });
   }
 
+  // Pemanasan GPS: mulai membaca lokasi begitu dashboard tampil, supaya saat tombol ditekan
+  // posisi sudah terkunci (tidak perlu menunggu GPS dari nol). Berhenti sendiri setelah 3 menit
+  // atau saat aplikasi ditutup/dipindah ke latar belakang, agar hemat baterai.
+  let gpsHangat = null, idHangat = null, hentiHangat = null;
+  function panaskanGPS() {
+    if (!navigator.geolocation || idHangat !== null) return;
+    try {
+      idHangat = navigator.geolocation.watchPosition(p => {
+        gpsHangat = { lat: p.coords.latitude, lng: p.coords.longitude, akurasi: Math.round(p.coords.accuracy), waktu: Date.now() };
+      }, () => {}, { enableHighAccuracy: true, maximumAge: 0, timeout: 60000 });
+      hentiHangat = setTimeout(hentikanGPS, 180000);
+    } catch (e) { idHangat = null; }
+  }
+  function hentikanGPS() {
+    if (idHangat !== null) { try { navigator.geolocation.clearWatch(idHangat); } catch (e) {} }
+    idHangat = null;
+    if (hentiHangat) { clearTimeout(hentiHangat); hentiHangat = null; }
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) hentikanGPS();
+    else if (!$('vDash').classList.contains('hidden')) panaskanGPS();
+  });
+
   // Lokasi: pantau GPS maks. 20 detik, lalu cadangan lokasi jaringan/WiFi
   let galatLokasi = '';
   function ambilLokasi() {
@@ -735,6 +763,7 @@
         terbaik ? ok(terbaik) : gagal(galatAkhir || { code: 3 });
       };
       tunda = setTimeout(selesai, 20000);
+      setTimeout(() => { if (terbaik && terbaik.coords.accuracy <= 150) selesai(); }, 10000);   // jangan menunggu 20 dtk bila sudah cukup
       id = navigator.geolocation.watchPosition(
         p => {
           if (!terbaik || p.coords.accuracy < terbaik.coords.accuracy) terbaik = p;
@@ -749,6 +778,10 @@
       navigator.geolocation.getCurrentPosition(ok, gagal,
         { enableHighAccuracy: false, timeout: 15000, maximumAge: 120000 }));
 
+    // Lokasi dari pemanasan GPS (dibaca sejak halaman dibuka) yang masih baru dan cukup akurat: langsung dipakai
+    if (gpsHangat && Date.now() - gpsHangat.waktu < 45000 && gpsHangat.akurasi <= 60) {
+      return Promise.resolve({ lat: gpsHangat.lat, lng: gpsHangat.lng, akurasi: gpsHangat.akurasi });
+    }
     return pantauGPS()
       .catch(e => { if (e && e.code === 1) throw e; return lokasiJaringan(); })
       .then(p => ({ lat: p.coords.latitude, lng: p.coords.longitude, akurasi: Math.round(p.coords.accuracy) }))
@@ -766,7 +799,7 @@
       });
   }
 
-  async function kirimAbsen(jenis, tombol, catatan) {
+  async function kirimAbsen(jenis, tombol, catatan, foto) {
     const semula = tombol.textContent;
     document.querySelectorAll('#vDash .btn').forEach(b => b.dataset.d = b.disabled);
     document.querySelectorAll('#vDash .btn').forEach(b => b.disabled = true);
@@ -782,11 +815,11 @@
       }
       let r;
       try {
-        r = await panggil('absen', token, jenis, lok, catatan || '', PERANGKAT);
+        r = await panggil('absen', token, jenis, lok, catatan || '', PERANGKAT, foto || null);
       } catch (e) {
         if (String((e && e.message) || e).indexOf('SESI_HABIS') < 0) throw e;
         if (!await loginOtomatis()) throw e;   // gagal → kembali ke form login
-        r = await panggil('absen', token, jenis, lok, catatan || '', PERANGKAT);
+        r = await panggil('absen', token, jenis, lok, catatan || '', PERANGKAT, foto || null);
       }
       if (r.telat > 0 || r.cepat > 0) {
         const el = $('mAbsen'); el.className = 'pesan warn'; el.textContent = '';
@@ -796,7 +829,9 @@
       } else {
         pesan($('mAbsen'), r.pesan, 'ok');
       }
-      berhasil = true; tutupKet(); aturStatus(r.status); muatRiwayat(); muatRekap(modeRekap);
+      berhasil = true; tutupKet(); aturStatus(r.status);
+      // Riwayat & rekap dimuat ulang sedikit kemudian (acak 3–15 dtk) agar server tidak penuh pada jam sibuk
+      setTimeout(() => { muatRiwayat(); muatRekap(modeRekap); }, 3000 + Math.random() * 12000);
     } catch (err) {
       if (!sesiHabis(err)) { pesan($('mAbsen'), err.message || String(err), 'err'); gagalAbsen = true; }
     } finally {
@@ -832,14 +867,27 @@
   function bukaKet(jenis) {
     jenisKet = jenis; $('lKet').textContent = 'Keterangan ' + (jenis === 'IZIN' ? 'izin' : 'sakit');
     $('iKet').value = ''; $('fKet').classList.remove('hidden'); $('iKet').focus();
+    $('kSurat').classList.toggle('hidden', jenis !== 'SAKIT');
+    $('iSurat').value = ''; fotoSurat = null; $('pSurat').classList.add('hidden');
   }
+  let fotoSurat = null;
+  $('iSurat').onchange = async () => {
+    const f = $('iSurat').files && $('iSurat').files[0];
+    fotoSurat = null; $('pSurat').classList.add('hidden');
+    if (!f) return;
+    try {
+      const url = await kompresFoto(f);
+      fotoSurat = { b64: url.split(',')[1], mime: 'image/jpeg' };
+      $('pSurat').src = url; $('pSurat').classList.remove('hidden');
+    } catch (e) { pesan($('mAbsen'), e.message, 'err'); }
+  };
   function tutupKet() { jenisKet = null; $('fKet').classList.add('hidden'); }
   $('bIzin').onclick = () => bukaKet('IZIN');
   $('bSakit').onclick = () => bukaKet('SAKIT');
   $('bBatal').onclick = tutupKet;
   $('bKirim').onclick = () => {
     if (!$('iKet').value.trim()) { pesan($('mAbsen'), 'Mohon isi keterangan.', 'err'); return; }
-    kirimAbsen(jenisKet, $('bKirim'), $('iKet').value);
+    kirimAbsen(jenisKet, $('bKirim'), $('iKet').value, jenisKet === 'SAKIT' ? fotoSurat : null);
   };
 
   function fmtTgl(s) {
