@@ -29,7 +29,8 @@
              font-weight:800; font-size:20px; }
 
   /* ---------- tata letak ---------- */
-  .app { display:grid; grid-template-columns:250px 1fr; min-height:100vh; }
+  .app { display:grid; grid-template-columns:250px minmax(0,1fr); min-height:100vh; }
+  .app > div { min-width:0; }
   aside { background:var(--sisi); color:var(--sisiTeks); padding:18px 12px; position:sticky; top:0; height:100vh; overflow:auto; }
   .merek { display:flex; gap:10px; align-items:center; padding:4px 8px 18px; border-bottom:1px solid rgba(255,255,255,.1); margin-bottom:14px; }
   .merek .lambang { width:40px; height:40px; font-size:17px; background:var(--aksen2); }
@@ -103,6 +104,19 @@
   .alasan { white-space:normal; min-width:260px; max-width:420px; color:#3a4a43; }
   a.foto { color:var(--aksen); font-weight:600; }
 
+  /* data pegawai */
+  .tabel.lebar { max-height:70vh; overflow:auto; }
+  .tabel.lebar table th:first-child, .tabel.lebar table td:first-child { position:sticky; left:0; background:#fff; z-index:1; box-shadow:1px 0 0 #eef3f0; }
+  .tabel.lebar table th:first-child { background:#f7fbf9; z-index:2; }
+  .tabel.lebar tbody tr { cursor:pointer; } .tabel.lebar tbody tr:hover td { background:#f5faf7; }
+  .modal { position:fixed; inset:0; background:rgba(20,40,32,.45); display:grid; place-items:center; padding:16px; z-index:50; }
+  .modal .isi { background:#fff; border-radius:18px; width:100%; max-width:640px; max-height:88vh; overflow:auto; padding:22px 24px; }
+  .modal h3 { margin:0; font-size:20px; } .modal .sub { color:var(--redup); font-size:13px; margin:2px 0 14px; }
+  .rinci { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:10px; }
+  .rinci div { background:#f7fbf9; border:1px solid #e6f0ea; border-radius:10px; padding:8px 10px; min-width:0; }
+  .rinci small { display:block; font-size:11px; color:var(--redup); text-transform:uppercase; letter-spacing:.3px; }
+  .rinci b { font-size:14px; font-weight:600; word-break:break-word; }
+  .modal h4 { margin:18px 0 8px; font-size:14px; color:var(--sisi); }
   @media (max-width:980px) {
     .app { grid-template-columns:1fr; }
     aside { position:fixed; left:0; top:0; bottom:0; width:260px; z-index:20; transform:translateX(-100%); transition:transform .2s; }
@@ -157,6 +171,10 @@
     <button class="menu" data-v="aju" type="button">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v12H8l-4 4z"/></svg>
       Pengajuan maaf <span class="jml hidden" id="jmlAju">0</span></button>
+    <div class="grup">Pegawai</div>
+    <button class="menu" data-v="pegawai" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 00-3-3.9M16 3.1a4 4 0 010 7.8"/></svg>
+      Data pegawai</button>
     <div class="grup">Pintasan</div>
     <a class="menu luar" id="lSheet" href="#" target="_blank" rel="noopener">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 3v18"/></svg>
@@ -236,9 +254,23 @@
             <thead><tr><th>Diajukan</th><th>Nama</th><th>Jenis</th><th>Tanggal</th><th class="angka">Menit</th><th>Alasan</th><th>Bukti</th></tr></thead>
             <tbody id="tAju"></tbody></table></div></div>
       </section>
+      <!-- ===== DATA PEGAWAI ===== -->
+      <section id="v-pegawai" class="hidden">
+        <div class="chips" id="chipPeg"></div>
+        <div class="alat" style="margin-top:-4px">
+          <input id="iCariPeg" type="search" placeholder="Cari nama, NIY, atau isi kolom lain…" style="min-width:260px">
+          <span class="sp"></span>
+          <button class="tbl" id="bCsvPeg" type="button">Unduh CSV</button>
+        </div>
+        <div class="panel"><div class="tabel lebar"><table>
+          <thead id="hPeg"></thead><tbody id="tPeg"></tbody></table></div>
+          <div class="info" id="jPeg" style="margin-top:10px"></div></div>
+      </section>
     </main>
   </div>
 </div>
+
+<div class="modal hidden" id="mdl"><div class="isi" id="mdlIsi"></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="config.js?v=1"></script>
@@ -277,7 +309,7 @@
     'Libur / tidak terjadwal': { c:'#f3f5f4', t:'#64756d', g:WARNA.abu }
   };
 
-  let sandi = '', hrd = null, dis = null, grafik = {}, filHari = '', filDis = null, urut = { k: 'status', arah: 1 };
+  let sandi = '', hrd = null, dis = null, peg = null, filPeg = '', grafik = {}, filHari = '', filDis = null, urut = { k: 'status', arah: 1 };
   try { sandi = sessionStorage.getItem('adminSandi') || ''; } catch (e) {}
 
   async function panggil(fn, ...args) {
@@ -341,7 +373,7 @@
   const disU = () => dis.baris.map(p => Object.assign(p, { unitPendek: String(p.unit || '').split(' · ').pop(), t: tingkat(p) }))
     .filter(p => !unitDipilih() || p.unitPendek === unitDipilih());
 
-  function tampilSemua() { dashboard(); hariIni(); disiplin(); pengajuan(); }
+  function tampilSemua() { dashboard(); hariIni(); disiplin(); pengajuan(); pegawai(); }
 
   // ---------- DASHBOARD ----------
   const IKON = {
@@ -519,13 +551,82 @@
     pesan($('mAju'), hrd.ajuTerapkan ? hrd.ajuTerapkan + ' pengajuan sudah diputus (Disetujui/Ditolak) dan menunggu diterapkan sistem.' : '');
   }
 
+  // ---------- DATA PEGAWAI (tab SHEET_KARYAWAN) ----------
+  async function muatPegawai(paksa) {
+    if (peg && !paksa) { pegawai(); return; }
+    $('tPeg').innerHTML = '<tr><td class="kosong">Memuat data pegawai…</td></tr>';
+    try { peg = await panggil('dataPegawaiHRD', sandi); pegawai(); }
+    catch (e) { $('tPeg').innerHTML = ''; pesan($('mApp'), e.message); }
+  }
+  function cocokPeg(p, f) { return !f || (f === 'hp' ? !!p.hp : !p.hp); }
+  function barisPeg() {
+    const q = $('iCariPeg').value.trim().toLowerCase();
+    return peg.baris.filter(p => (!unitDipilih() || p.unit === unitDipilih())
+      && (!q || p.isi.some(v => v.toLowerCase().indexOf(q) > -1)));
+  }
+  function pegawai() {
+    if (!peg) return;
+    const semua = barisPeg();
+    $('chipPeg').innerHTML = [['', 'Semua'], ['hp', 'Sudah daftar HP'], ['belum', 'Belum daftar HP']]
+      .map(([f, n]) => '<button type="button" class="chip' + (filPeg === f ? ' aktif' : '') + '" data-f="' + f + '">' + n
+        + '<b>' + semua.filter(p => cocokPeg(p, f)).length + '</b></button>').join('');
+    $('chipPeg').querySelectorAll('.chip').forEach(c => c.onclick = () => { filPeg = c.dataset.f; pegawai(); });
+    const b = semua.filter(p => cocokPeg(p, filPeg));
+    const iNama = peg.judul.findIndex(j => /^nama$/i.test(j.trim()));
+    const kol = peg.judul.map((j, i) => i).filter(i => i !== iNama);
+    $('hPeg').innerHTML = '<tr><th>Nama</th>' + kol.map(i => '<th>' + esc(peg.judul[i]) + '</th>').join('') + '<th>Perangkat</th></tr>';
+    $('tPeg').innerHTML = b.map((p, k) => '<tr data-i="' + peg.baris.indexOf(p) + '"><td class="nm"><b>' + esc(p.nama) + '</b><small>' + esc(p.unit) + '</small></td>'
+      + kol.map(i => '<td>' + esc(p.isi[i] || '') + '</td>').join('')
+      + '<td>' + (p.hp ? '<span class="lbl" style="background:#dff3e5;color:#1f6b4c">Terdaftar</span>'
+                       : '<span class="lbl" style="background:#fde8e6;color:#9b2a22">Belum</span>') + '</td></tr>').join('')
+      || '<tr><td class="kosong">Tidak ada data.</td></tr>';
+    $('tPeg').querySelectorAll('tr[data-i]').forEach(tr => tr.onclick = () => detail(peg.baris[+tr.dataset.i]));
+    $('jPeg').textContent = b.length + ' dari ' + peg.baris.length + ' pegawai · sumber: tab ' + peg.tab + ' · klik nama untuk melihat rincian';
+  }
+  function detail(p) {
+    const kotak = (j, v) => '<div><small>' + esc(j) + '</small><b>' + (v === '' || v == null ? '–' : esc(v)) + '</b></div>';
+    const h = hrd.pegawai.find(x => x.niy === p.niy);
+    const d = dis.baris.find(x => String(x.niy) === p.niy);
+    let html = '<h3>' + esc(p.nama) + '</h3><div class="sub">' + esc(p.niy) + (p.unit ? ' · ' + esc(p.unit) : '') + '</div>';
+    if (h) {
+      const s = STATUS[h.status] || STATUS['Dimaafkan'];
+      html += '<h4>Hari ini</h4><div class="rinci">' + '<div><small>Status</small><b><span class="lbl" style="background:' + s.c + ';color:' + s.t + '">' + esc(h.status) + '</span></b></div>'
+        + kotak('Shift', h.shift) + kotak('Masuk', h.masuk) + kotak('Pulang', h.masuk ? h.pulang : '') + kotak('Terlambat (menit)', h.telat) + '</div>';
+    }
+    if (d) {
+      d.t = tingkat(d);
+      html += '<h4>Disiplin ' + esc(dis.namaBulan || '') + '</h4><div class="rinci">'
+        + '<div><small>Status</small><b><span class="lbl" style="background:' + warnaT(d.t) + '">' + esc(namaT(d.t)) + '</span></b></div>'
+        + kotak('Hadir (hari)', d.hadir) + kotak('Terlambat', d.telatKali + '× · ' + d.telatMenit + ' mnt')
+        + kotak('Pulang cepat', d.cepatKali + '× · ' + d.cepatMenit + ' mnt') + kotak('Alfa (hari)', d.alfa)
+        + kotak('Izin / sakit (hari)', d.izin + ' / ' + d.sakit) + (d.jp != null ? kotak('Total JP', d.jp) : '') + '</div>';
+    }
+    html += '<h4>Perangkat absen</h4><div class="rinci">' + kotak('Status', p.hp ? 'Terdaftar' : 'Belum mendaftarkan HP')
+      + (p.hp ? kotak('Perangkat', p.hp.info) + kotak('Terakhir dipakai', p.hp.terakhir) : '') + '</div>';
+    html += '<h4>Data kepegawaian</h4><div class="rinci">' + peg.judul.map((j, i) => kotak(j, p.isi[i])).join('') + '</div>';
+    html += '<div style="text-align:right;margin-top:18px"><button class="tbl utama" type="button" id="bTutup">Tutup</button></div>';
+    $('mdlIsi').innerHTML = html; $('mdl').classList.remove('hidden');
+    $('bTutup').onclick = () => $('mdl').classList.add('hidden');
+  }
+  function csvPegawai() {
+    const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const b = barisPeg().filter(p => cocokPeg(p, filPeg));
+    const isi = [peg.judul.concat(['Perangkat', 'Perangkat terakhir dipakai']).map(q).join(';')]
+      .concat(b.map(p => p.isi.concat([p.hp ? 'Terdaftar' : 'Belum', p.hp ? p.hp.terakhir : '']).map(q).join(';')));
+    const blob = new Blob(['\ufeff' + isi.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = 'Data_Pegawai_' + (unitDipilih() || 'Semua_unit').replace(/\W+/g, '_') + '.csv'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
   // ---------- navigasi ----------
-  const JUDUL = { dash: 'Dashboard', hari: 'Kehadiran hari ini', disiplin: 'Disiplin & SP bulanan', aju: 'Pengajuan maaf' };
+  const JUDUL = { dash: 'Dashboard', hari: 'Kehadiran hari ini', disiplin: 'Disiplin & SP bulanan', aju: 'Pengajuan maaf', pegawai: 'Data pegawai' };
   function buka(v) {
     document.querySelectorAll('main section').forEach(s => s.classList.toggle('hidden', s.id !== 'v-' + v));
     document.querySelectorAll('.menu[data-v]').forEach(m => m.classList.toggle('aktif', m.dataset.v === v));
     $('judul').textContent = JUDUL[v]; $('sisi').classList.remove('buka');
-    $('sBulan').classList.toggle('hidden', v === 'hari' || v === 'aju');
+    $('sBulan').classList.toggle('hidden', v === 'hari' || v === 'aju' || v === 'pegawai');
+    if (v === 'pegawai') muatPegawai(false);
     window.scrollTo(0, 0);
   }
   document.querySelectorAll('.menu[data-v]').forEach(m => m.onclick = () => buka(m.dataset.v));
@@ -533,7 +634,11 @@
   $('sUnit').onchange = tampilSemua;
   $('sBulan').onchange = () => muat(false);
   $('iCari').oninput = hariIni;
-  $('bSegar').onclick = () => muat(true);
+  $('iCariPeg').oninput = pegawai;
+  $('bCsvPeg').onclick = csvPegawai;
+  $('mdl').onclick = e => { if (e.target === $('mdl')) $('mdl').classList.add('hidden'); };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') $('mdl').classList.add('hidden'); });
+  $('bSegar').onclick = () => { muat(true); if (peg) muatPegawai(true); };
   $('bCetak').onclick = () => { buka('dash'); setTimeout(() => window.print(), 300); };
   $('bKeluar').onclick = () => { try { sessionStorage.removeItem('adminSandi'); } catch (e) {} location.reload(); };
   $('bMasuk').onclick = () => { sandi = $('iSandi').value; $('bMasuk').disabled = true; pesan($('mMasuk'), ''); muat(false); };
