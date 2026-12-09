@@ -121,6 +121,7 @@
   .ring3 { display:grid; grid-template-columns:repeat(2, 1fr); gap:10px; margin-top:12px; }
   .ring3 div { border-radius:10px; padding:10px 12px; }
   .ring3 .lebar { grid-column:span 2; background:#e6f4ea; }
+  .ring3 .honor { background:#fff4d6; } .ring3 .honor b { color:#7a5200; } .ring3 .honor span { display:block; margin:2px 0 0; }
   .ring3 small { display:block; font-size:12px; color:var(--redup); }
   .ring3 b { font-size:22px; } .ring3 span { font-size:12px; color:var(--redup); margin-left:4px; }
   .izin-item { padding:8px 0; border-bottom:1px solid #e6eaef; font-size:14px; }
@@ -247,6 +248,8 @@
       <h3 style="margin:0;font-size:16px" id="jrJudul">Rekap JP bulan ini</h3>
       <div class="ring3">
         <div class="lebar"><small>Total JP hadir</small><b id="jrJP">–</b><span>JP</span></div>
+        <div class="lebar honor hidden" id="jrHonorK"><small>Perkiraan honor bulan ini</small><b id="jrHonor">–</b>
+          <span id="jrHonorJ"></span></div>
         <div class="r-t"><small>Terlambat</small><b id="jrTelat">–</b><span id="jrTelatM"></span></div>
         <div class="r-c"><small>Pulang cepat</small><b id="jrCepat">–</b><span id="jrCepatM"></span></div>
         <div class="r-i"><small>Izin</small><b id="jrIzin">–</b><span id="jrIzinJ"></span></div>
@@ -254,7 +257,7 @@
       </div>
       <details id="jrRinci"><summary>Riwayat mengajar bulan ini</summary><div id="jrSesi"></div></details>
       <details id="jrIzinList"><summary>Pengajuan izin / sakit</summary><div id="jrIzinIsi"></div></details>
-      <div class="catatan">Angka bisa berubah bila admin melakukan koreksi.</div>
+      <div class="catatan">Angka bisa berubah bila admin melakukan koreksi. Honor final mengikuti rekap admin (Rekap JP Bulanan) dan slip gaji.</div>
     </div>
 
     <div class="kartu" id="kRekap">
@@ -1089,6 +1092,15 @@
     const q = r.rekap;
     $('jrJudul').textContent = 'Rekap JP ' + q.judul;
     $('jrJP').textContent = q.jp;
+    const rp = n => 'Rp' + Math.round(Number(n) || 0).toLocaleString('id-ID');
+    const honorJP = Number(q.honorJP) || 0;
+    $('jrHonorK').classList.toggle('hidden', !(honorJP > 0));
+    if (honorJP > 0) {
+      const pot = Number(q.potongan) || 0;
+      $('jrHonor').textContent = rp(q.honorBersih != null ? q.honorBersih : q.totalHonor);
+      $('jrHonorJ').textContent = q.jp + ' JP × ' + rp(honorJP) + ' = ' + rp(q.totalHonor)
+        + (pot > 0 ? ' − potongan terlambat/pulang cepat ' + rp(pot) : '');
+    }
     $('jrTelat').textContent = q.telat.kali + '×'; $('jrTelatM').textContent = q.telat.menit + ' menit';
     $('jrCepat').textContent = q.cepat.kali + '×'; $('jrCepatM').textContent = q.cepat.menit + ' menit';
     $('jrIzin').textContent = q.izin.kali + '×'; $('jrIzinJ').textContent = q.izin.jp + ' JP';
@@ -1101,6 +1113,8 @@
       if (s.telat > 0) cat.push('terlambat ' + s.telat + ' mnt');
       if (s.cepat > 0) cat.push('pulang cepat ' + s.cepat + ' mnt');
       if (s.status === 'Lupa absen pulang') cat.push('lupa absen pulang');
+      const dihitung = s.pulang || s.status === 'Lupa absen pulang';
+      if (honorJP > 0 && dihitung) cat.push(rp(s.jp * honorJP) + (s.potongan > 0 ? ' − ' + rp(s.potongan) : ''));
       const row = barisInfo(ks, 'izin-item', fmtTgl(s.tanggal) + ' · ' + s.jam + ' · ' + s.jp + ' JP', '', '');
       const sm = document.createElement('small'); sm.style.display = 'block'; sm.textContent = cat.join(' · ');
       row.firstChild.appendChild(sm);
