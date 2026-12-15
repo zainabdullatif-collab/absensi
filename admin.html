@@ -138,12 +138,13 @@
     let t = BAIK, alasan = [];
     TINGKAT.forEach(x => {
       const sebab = [];
-      if (p.alfa >= x.alfa) sebab.push('alfa ' + p.alfa + ' hari');
+      const af = p.alfa + (p.alfaShift || 0);
+      if (af >= x.alfa) sebab.push('alfa ' + p.alfa + ' hari' + (p.alfaShift ? ' + ' + p.alfaShift + ' shift' : ''));
       if (p.telatMenit + p.cepatMenit >= x.menit) sebab.push((p.telatMenit + p.cepatMenit) + ' mnt terlambat + pulang cepat');
       if (p.telatKali >= x.kali) sebab.push('terlambat ' + p.telatKali + '×');
       if (sebab.length) { t = x; alasan = sebab; }
     });
-    if (t === BAIK && p.hadir > 0 && !p.telatKali && !p.cepatKali && !p.alfa && !p.izin && !p.sakit && !p.tanpaPulang) t = PUJIAN;
+    if (t === BAIK && p.hadir > 0 && !p.telatKali && !p.cepatKali && !p.alfa && !p.alfaShift && !p.izin && !p.sakit && !p.tanpaPulang) t = PUJIAN;
     if (t === BAIK) {
       const ket = [];
       if (p.telatKali) ket.push('terlambat ' + p.telatKali + '× / ' + p.telatMenit + ' mnt');
@@ -235,7 +236,8 @@
       const tr = document.createElement('tr');
       tr.innerHTML = '<td class="nama"><b></b><small></small></td><td class="st"><span class="lbl"></span><span class="alasan"></span></td>'
         + sel(p.hadir) + sel(p.telatKali) + sel(p.telatMenit) + sel(p.cepatKali) + sel(p.cepatMenit)
-        + sel(p.alfa) + sel(p.izin) + sel(p.sakit) + sel(p.tanpaPulang)
+        + (p.alfaShift ? '<td title="Alfa shift: ' + String(p.alfaShiftRinci || '').replace(/"/g, '') + '">' + p.alfa
+            + ' <small style="color:#b3261e;font-weight:700">+' + p.alfaShift + ' shift</small></td>' : sel(p.alfa)) + sel(p.izin) + sel(p.sakit) + sel(p.tanpaPulang)
         + (adaJp ? '<td>' + (p.jp == null ? '<span class="nol">–</span>' : p.jp) + '</td>' : '');
       tr.querySelector('.nama b').textContent = p.nama;
       tr.querySelector('.nama small').textContent = p.niy + (p.unitPendek ? ' · ' + p.unitPendek : '');
@@ -264,10 +266,10 @@
 
   function csv() {
     const kol = ['NIY', 'Nama', 'Unit', 'Status', 'Alasan', 'Hadir (hari)', 'Terlambat (kali)', 'Terlambat (menit)',
-      'Pulang cepat (kali)', 'Pulang cepat (menit)', 'Alfa (hari)', 'Izin (hari)', 'Sakit (hari)', 'Tanpa absen pulang', 'Total JP'];
+      'Pulang cepat (kali)', 'Pulang cepat (menit)', 'Alfa (hari)', 'Alfa shift (kali)', 'Rincian alfa shift', 'Izin (hari)', 'Sakit (hari)', 'Tanpa absen pulang', 'Total JP'];
     const q = v => '"' + String(v).replace(/"/g, '""') + '"';
     const isi = saring().map(p => [p.niy, p.nama, p.unitPendek, p.st.nama, p.alasan, p.hadir, p.telatKali, p.telatMenit,
-      p.cepatKali, p.cepatMenit, p.alfa, p.izin, p.sakit, p.tanpaPulang, p.jp == null ? '' : p.jp].map(q).join(';'));
+      p.cepatKali, p.cepatMenit, p.alfa, p.alfaShift || 0, p.alfaShiftRinci || '', p.izin, p.sakit, p.tanpaPulang, p.jp == null ? '' : p.jp].map(q).join(';'));
     const blob = new Blob(['﻿' + [kol.map(q).join(';')].concat(isi).join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
     a.download = 'Rekap_Disiplin_' + (data.bulan || '') + '.csv'; a.click();
