@@ -291,8 +291,8 @@
   const WARNA_T = ['#eef2f6', '#fff4d6', '#fde9cf', '#fbd9c4', '#f9cfcf', '#f3b4b4', '#e88f8f'];
   function tingkat(p) {
     let t = 0;
-    TINGKAT.forEach(x => { if (p.alfa >= x.alfa || p.telatMenit + p.cepatMenit >= x.menit || p.telatKali >= x.kali) t = x.n; });
-    if (!t && p.hadir > 0 && !p.telatKali && !p.cepatKali && !p.alfa && !p.izin && !p.sakit && !p.tanpaPulang) return -1;
+    TINGKAT.forEach(x => { if (p.alfa + (p.alfaShift || 0) >= x.alfa || p.telatMenit + p.cepatMenit >= x.menit || p.telatKali >= x.kali) t = x.n; });
+    if (!t && p.hadir > 0 && !p.telatKali && !p.cepatKali && !p.alfa && !p.alfaShift && !p.izin && !p.sakit && !p.tanpaPulang) return -1;
     return t;
   }
   const namaT = n => n === -1 ? 'Pujian' : n === 0 ? 'Tertib' : TINGKAT[n - 1].nama;
@@ -403,6 +403,7 @@
     const d = disU();
     const sp = d.filter(p => p.t >= 4).length, teguran = d.filter(p => p.t >= 1 && p.t <= 3).length;
     const pujian = d.filter(p => p.t === -1).length;
+    const alfaShift = d.reduce((a, p) => a + (p.alfaShift || 0), 0);
     const alfaHari = d.reduce((a, p) => a + p.alfa, 0), menitTelat = d.reduce((a, p) => a + p.telatMenit, 0);
     const persen = terjadwal ? Math.round(hadir / terjadwal * 100) : 0;
     const L = [
@@ -417,7 +418,7 @@
       { nilai: pujian, judul: 'Pujian (absen sempurna)', ket: dis.namaBulan || '', ikon: 'bintang', bg: '#e3f3ea', fg: WARNA.hijau, ke: 'disiplin', f: '-1' },
       { nilai: teguran, judul: 'Teguran (lisan s.d. Ketua Yayasan)', ket: dis.namaBulan || '', ikon: 'tanda', bg: '#fff5dc', fg: '#c98a0e', ke: 'disiplin', f: 'teguran', kelas: teguran ? 'waspada' : '' },
       { nilai: sp, judul: 'Surat peringatan (SP I–III)', ket: [4, 5, 6].map(n => TINGKAT[n - 1].nama + ' ' + d.filter(p => p.t === n).length).join(' · '), ikon: 'perisai', bg: '#fde8e6', fg: WARNA.merah, ke: 'disiplin', f: 'sp', kelas: sp ? 'bahaya' : '' },
-      { nilai: alfaHari, judul: 'Hari alfa bulan ini', ket: menitTelat.toLocaleString('id-ID') + ' menit terlambat · ' + (dis.namaBulan || ''), ikon: 'grafik', bg: '#f3f5f4', fg: '#64756d', ke: 'disiplin', f: '' }
+      { nilai: alfaHari, judul: 'Hari alfa bulan ini', ket: (alfaShift ? '+ ' + alfaShift + ' alfa shift · ' : '') + menitTelat.toLocaleString('id-ID') + ' menit terlambat · ' + (dis.namaBulan || ''), ikon: 'grafik', bg: '#f3f5f4', fg: '#64756d', ke: 'disiplin', f: '' }
     ];
     $('kpi').innerHTML = L.map(kartu).join('');
     $('kpi').querySelectorAll('.k').forEach(b => b.onclick = () => {
@@ -531,7 +532,8 @@
     $('tDis').innerHTML = b.map(p => '<tr><td class="nm"><b>' + esc(p.nama) + '</b><small>' + esc(p.niy) + ' · ' + esc(p.unitPendek) + '</small></td>'
       + '<td><span class="lbl" style="background:' + warnaT(p.t) + '">' + esc(namaT(p.t)) + '</span></td>'
       + '<td class="angka">' + n(p.hadir) + '</td><td class="angka">' + n(p.telatKali) + '</td><td class="angka">' + n(p.telatMenit) + '</td>'
-      + '<td class="angka">' + n(p.cepatMenit) + '</td><td class="angka">' + n(p.alfa) + '</td><td class="angka">' + n(p.izin) + '</td><td class="angka">' + n(p.sakit) + '</td></tr>').join('')
+      + '<td class="angka">' + n(p.cepatMenit) + '</td><td class="angka" title="' + esc(p.alfaShiftRinci || '') + '">' + n(p.alfa)
+      + (p.alfaShift ? ' <small style="color:#9b2a22">+' + p.alfaShift + ' shift</small>' : '') + '</td><td class="angka">' + n(p.izin) + '</td><td class="angka">' + n(p.sakit) + '</td></tr>').join('')
       || '<tr><td colspan="9" class="kosong">Tidak ada data.</td></tr>';
     $('jDis').textContent = b.length + ' pegawai · ' + (dis.namaBulan || '') + ' · diperbarui ' + (dis.diperbarui || '-')
       + '. Rincian lengkap dan unduhan CSV ada di halaman rekap disiplin.';
@@ -598,7 +600,7 @@
       html += '<h4>Disiplin ' + esc(dis.namaBulan || '') + '</h4><div class="rinci">'
         + '<div><small>Status</small><b><span class="lbl" style="background:' + warnaT(d.t) + '">' + esc(namaT(d.t)) + '</span></b></div>'
         + kotak('Hadir (hari)', d.hadir) + kotak('Terlambat', d.telatKali + '× · ' + d.telatMenit + ' mnt')
-        + kotak('Pulang cepat', d.cepatKali + '× · ' + d.cepatMenit + ' mnt') + kotak('Alfa (hari)', d.alfa)
+        + kotak('Pulang cepat', d.cepatKali + '× · ' + d.cepatMenit + ' mnt') + kotak('Alfa', d.alfa + ' hari' + (d.alfaShift ? ' + ' + d.alfaShift + ' shift (' + d.alfaShiftRinci + ')' : ''))
         + kotak('Izin / sakit (hari)', d.izin + ' / ' + d.sakit) + (d.jp != null ? kotak('Total JP', d.jp) : '') + '</div>';
     }
     html += '<h4>Perangkat absen</h4><div class="rinci">' + kotak('Status', p.hp ? 'Terdaftar' : 'Belum mendaftarkan HP')
